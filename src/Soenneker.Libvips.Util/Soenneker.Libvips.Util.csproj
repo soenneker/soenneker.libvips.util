@@ -50,7 +50,7 @@
         <PackageReference Include="Soenneker.Libvips.Windows" Version="11.0.106" PrivateAssets="analyzers;build" />
         <PackageReference Include="Soenneker.Utils.File" Version="11.0.2364" />
         <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1640" />
-        <PackageReference Include="Soenneker.Utils.Paths.Resources" Version="11.0.345" />
+        <PackageReference Include="Soenneker.Utils.Paths.Resources" Version="11.0.346" />
     </ItemGroup>
     <ItemGroup>
     </ItemGroup>
