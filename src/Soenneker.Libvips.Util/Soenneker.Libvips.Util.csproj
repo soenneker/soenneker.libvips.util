@@ -46,11 +46,11 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Soenneker.Libvips.Linux" Version="11.0.127" PrivateAssets="analyzers;build" />
+        <PackageReference Include="Soenneker.Libvips.Linux" Version="11.0.128" PrivateAssets="analyzers;build" />
         <PackageReference Include="Soenneker.Libvips.Windows" Version="11.0.106" PrivateAssets="analyzers;build" />
         <PackageReference Include="Soenneker.Utils.File" Version="11.0.2378" />
-        <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1649" />
-        <PackageReference Include="Soenneker.Utils.Paths.Resources" Version="11.0.359" />
+        <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1651" />
+        <PackageReference Include="Soenneker.Utils.Paths.Resources" Version="11.0.360" />
     </ItemGroup>
     <ItemGroup>
     </ItemGroup>
