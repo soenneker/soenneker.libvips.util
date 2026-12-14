@@ -59,25 +59,44 @@ public sealed class LibvipsCommand : ILibvipsCommand
         if (!IsValidName(command.Operation))
             throw new InvalidOperationException($"'{command.Operation}' is not a valid libvips operation name.");
 
-        var arguments = new List<string>(1 + command.Arguments.Count + (command.Options.Count * 2)) {command.Operation};
-        arguments.AddRange(command.Arguments);
-
-        foreach (KeyValuePair<string, string?> option in command.Options)
+        var builder = new PooledStringBuilder(stackalloc char[512]);
+        try
         {
-            if (!IsValidName(option.Key))
-                throw new InvalidOperationException($"'{option.Key}' is not a valid libvips option name.");
+            builder.Append(command.Operation);
+            IReadOnlyList<string> arguments = command.Arguments;
+            for (int i = 0; i < arguments.Count; i++)
+            {
+                builder.Append(' ');
+                AppendQuoted(ref builder, arguments[i]);
+            }
 
-            arguments.Add($"--{option.Key}");
-            if (option.Value is not null)
-                arguments.Add(option.Value);
+            IReadOnlyList<KeyValuePair<string, string?>> options = command.Options;
+            for (int i = 0; i < options.Count; i++)
+            {
+                KeyValuePair<string, string?> option = options[i];
+                if (!IsValidName(option.Key))
+                    throw new InvalidOperationException($"'{option.Key}' is not a valid libvips option name.");
+
+                builder.Append(" --");
+                builder.Append(option.Key);
+                if (option.Value is not null)
+                {
+                    builder.Append(' ');
+                    AppendQuoted(ref builder, option.Value);
+                }
+            }
+
+            return builder.ToString();
         }
-
-        return BuildArgumentString(arguments);
+        finally
+        {
+            builder.Dispose();
+        }
     }
 
     internal static string BuildArgumentString(IReadOnlyList<string> arguments)
     {
-        var builder = new PooledStringBuilder();
+        var builder = new PooledStringBuilder(stackalloc char[512]);
         try
         {
             for (var index = 0; index < arguments.Count; index++)
