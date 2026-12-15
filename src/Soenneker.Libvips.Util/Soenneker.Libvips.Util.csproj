@@ -48,9 +48,9 @@
     <ItemGroup>
         <PackageReference Include="Soenneker.Libvips.Linux" Version="11.0.133" PrivateAssets="analyzers;build" />
         <PackageReference Include="Soenneker.Libvips.Windows" Version="11.0.106" PrivateAssets="analyzers;build" />
-        <PackageReference Include="Soenneker.Utils.File" Version="11.0.2400" />
-        <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1668" />
-        <PackageReference Include="Soenneker.Utils.Paths.Resources" Version="11.0.373" />
+        <PackageReference Include="Soenneker.Utils.File" Version="11.0.2401" />
+        <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1669" />
+        <PackageReference Include="Soenneker.Utils.Paths.Resources" Version="11.0.374" />
     </ItemGroup>
     <ItemGroup>
     </ItemGroup>
