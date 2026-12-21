@@ -6,7 +6,6 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Soenneker.Extensions.String;
 using Soenneker.Extensions.ValueTask;
 using Soenneker.Libvips.Util.Abstract;
 using Soenneker.Libvips.Util.Commands;
@@ -19,6 +18,7 @@ using Soenneker.Utils.Directory.Abstract;
 using Soenneker.Utils.File.Abstract;
 using Soenneker.Utils.Path.Abstract;
 using Soenneker.Utils.Process.Abstract;
+using Soenneker.Utils.PooledStringBuilders;
 using Soenneker.Utils.Paths.Resources.Abstract;
 using Soenneker.Utils.Runtime;
 
@@ -381,15 +381,24 @@ public sealed class LibvipsUtil : ILibvipsUtil
     public ValueTask Flatten(string inputPath, string outputPath, double[]? background = null,
         LibvipsOptions? options = null, CancellationToken cancellationToken = default)
     {
-        double[]? values = background is null ? null : [.. background];
-        if (values is not null)
-            ValidateBackground(values);
+        string? values = null;
+        if (background is { Length: > 0 })
+        {
+            ValidateBackground(background);
+            var builder = new PooledStringBuilder(stackalloc char[128]);
+            try
+            {
+                AppendBackground(ref builder, background);
+                values = builder.ToString();
+            }
+            finally
+            {
+                builder.Dispose();
+            }
+        }
 
         return ExecuteImageOperation("flatten", inputPath, outputPath, options,
-            values is not { Length: > 0 }
-                ? null
-                : command => command.AddOption("background",
-                    string.Join(',', Array.ConvertAll(values, value => value.ToString(CultureInfo.InvariantCulture)))),
+            values is null ? null : command => command.AddOption("background", values),
             cancellationToken);
     }
 
@@ -423,130 +432,159 @@ public sealed class LibvipsUtil : ILibvipsUtil
 
     private static string BuildOutputSpec(string outputPath, LibvipsOptions options)
     {
-        string extension = Path.GetExtension(outputPath).ToLowerInvariantFast();
-        var values = new List<string>();
-
-        switch (extension)
+        ReadOnlySpan<char> extension = Path.GetExtension(outputPath.AsSpan());
+        var builder = new PooledStringBuilder(stackalloc char[512]);
+        try
         {
-            case ".avif":
-            case ".heif":
-            case ".heic":
-                if (options is AvifOptions avif)
-                {
-                    values.Add($"Q={avif.Quality}");
-                    values.Add($"effort={avif.Effort}");
-                    values.Add($"lossless={Lower(avif.Lossless)}");
-                    values.Add($"bitdepth={avif.BitDepth}");
-                    values.Add($"compression={avif.CompressionFormat.Value}");
-                    values.Add($"subsample-mode={avif.SubsampleMode.Value}");
-                    values.Add($"encoder={avif.Encoder.Value}");
-                    AddValue(values, "tune", avif.Tune);
-                }
+            switch (options)
+            {
+                case AvifOptions avif when extension.Equals(".avif", StringComparison.OrdinalIgnoreCase) ||
+                                         extension.Equals(".heif", StringComparison.OrdinalIgnoreCase) ||
+                                         extension.Equals(".heic", StringComparison.OrdinalIgnoreCase):
+                    builder.Append(outputPath);
+                    AppendOption(ref builder, "[Q=", avif.Quality);
+                    AppendOption(ref builder, ",effort=", avif.Effort);
+                    AppendOption(ref builder, ",lossless=", Lower(avif.Lossless));
+                    AppendOption(ref builder, ",bitdepth=", avif.BitDepth);
+                    AppendOption(ref builder, ",compression=", avif.CompressionFormat.Value);
+                    AppendOption(ref builder, ",subsample-mode=", avif.SubsampleMode.Value);
+                    AppendOption(ref builder, ",encoder=", avif.Encoder.Value);
+                    if (!string.IsNullOrWhiteSpace(avif.Tune))
+                    {
+                        AppendOption(ref builder, ",tune=", avif.Tune);
+                    }
+                    break;
 
-                break;
-            case ".webp":
-                if (options is WebpOptions webp)
-                {
-                    values.Add($"Q={webp.Quality}");
-                    values.Add($"effort={webp.Effort}");
-                    values.Add($"lossless={Lower(webp.Lossless)}");
-                    values.Add($"exact={Lower(webp.Exact)}");
-                    values.Add($"preset={webp.Preset.Value}");
-                    values.Add($"smart-subsample={Lower(webp.SmartSubsample)}");
-                    values.Add($"near-lossless={Lower(webp.NearLossless)}");
-                    values.Add($"alpha-q={webp.AlphaQuality}");
-                    values.Add($"min-size={Lower(webp.MinimizeSize)}");
-                    values.Add($"kmin={webp.MinimumKeyframeDistance}");
-                    values.Add($"kmax={webp.MaximumKeyframeDistance}");
-                    values.Add($"target-size={webp.TargetSize}");
-                    values.Add($"mixed={Lower(webp.Mixed)}");
-                    values.Add($"smart-deblock={Lower(webp.SmartDeblock)}");
-                    values.Add($"passes={webp.Passes}");
-                }
+                case WebpOptions webp when extension.Equals(".webp", StringComparison.OrdinalIgnoreCase):
+                    builder.Append(outputPath);
+                    AppendOption(ref builder, "[Q=", webp.Quality);
+                    AppendOption(ref builder, ",effort=", webp.Effort);
+                    AppendOption(ref builder, ",lossless=", Lower(webp.Lossless));
+                    AppendOption(ref builder, ",exact=", Lower(webp.Exact));
+                    AppendOption(ref builder, ",preset=", webp.Preset.Value);
+                    AppendOption(ref builder, ",smart-subsample=", Lower(webp.SmartSubsample));
+                    AppendOption(ref builder, ",near-lossless=", Lower(webp.NearLossless));
+                    AppendOption(ref builder, ",alpha-q=", webp.AlphaQuality);
+                    AppendOption(ref builder, ",min-size=", Lower(webp.MinimizeSize));
+                    AppendOption(ref builder, ",kmin=", webp.MinimumKeyframeDistance);
+                    AppendOption(ref builder, ",kmax=", webp.MaximumKeyframeDistance);
+                    AppendOption(ref builder, ",target-size=", webp.TargetSize);
+                    AppendOption(ref builder, ",mixed=", Lower(webp.Mixed));
+                    AppendOption(ref builder, ",smart-deblock=", Lower(webp.SmartDeblock));
+                    AppendOption(ref builder, ",passes=", webp.Passes);
+                    break;
 
-                break;
-            case ".jpg":
-            case ".jpeg":
-                if (options is JpegOptions jpeg)
-                {
-                    values.Add($"Q={jpeg.Quality}");
-                    values.Add($"interlace={Lower(jpeg.Progressive)}");
-                    values.Add($"optimize-coding={Lower(jpeg.OptimizeCoding)}");
-                    values.Add($"trellis-quant={Lower(jpeg.TrellisQuantization)}");
-                    values.Add($"overshoot-deringing={Lower(jpeg.OvershootDeringing)}");
-                    values.Add($"optimize-scans={Lower(jpeg.OptimizeScans)}");
-                    values.Add($"quant-table={jpeg.QuantizationTable}");
-                    values.Add($"subsample-mode={jpeg.SubsampleMode.Value}");
-                    values.Add($"restart-interval={jpeg.RestartInterval}");
-                }
+                case JpegOptions jpeg when extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                                         extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase):
+                    builder.Append(outputPath);
+                    AppendOption(ref builder, "[Q=", jpeg.Quality);
+                    AppendOption(ref builder, ",interlace=", Lower(jpeg.Progressive));
+                    AppendOption(ref builder, ",optimize-coding=", Lower(jpeg.OptimizeCoding));
+                    AppendOption(ref builder, ",trellis-quant=", Lower(jpeg.TrellisQuantization));
+                    AppendOption(ref builder, ",overshoot-deringing=", Lower(jpeg.OvershootDeringing));
+                    AppendOption(ref builder, ",optimize-scans=", Lower(jpeg.OptimizeScans));
+                    AppendOption(ref builder, ",quant-table=", jpeg.QuantizationTable);
+                    AppendOption(ref builder, ",subsample-mode=", jpeg.SubsampleMode.Value);
+                    AppendOption(ref builder, ",restart-interval=", jpeg.RestartInterval);
+                    break;
 
-                break;
-            case ".png":
-                if (options is PngOptions png)
-                {
-                    values.Add($"compression={png.Compression}");
-                    values.Add($"interlace={Lower(png.Interlace)}");
-                    values.Add($"filter={png.Filter.Value}");
-                    values.Add($"palette={Lower(png.Palette)}");
-                    values.Add($"Q={png.Quality}");
-                    values.Add($"dither={png.Dither.ToString(CultureInfo.InvariantCulture)}");
-                    values.Add($"bitdepth={png.BitDepth}");
-                    values.Add($"effort={png.QuantizationEffort}");
-                }
+                case PngOptions png when extension.Equals(".png", StringComparison.OrdinalIgnoreCase):
+                    builder.Append(outputPath);
+                    AppendOption(ref builder, "[compression=", png.Compression);
+                    AppendOption(ref builder, ",interlace=", Lower(png.Interlace));
+                    AppendOption(ref builder, ",filter=", png.Filter.Value);
+                    AppendOption(ref builder, ",palette=", Lower(png.Palette));
+                    AppendOption(ref builder, ",Q=", png.Quality);
+                    AppendOption(ref builder, ",dither=", png.Dither);
+                    AppendOption(ref builder, ",bitdepth=", png.BitDepth);
+                    AppendOption(ref builder, ",effort=", png.QuantizationEffort);
+                    break;
 
-                break;
-            case ".tif":
-            case ".tiff":
-                if (options is TiffOptions tiff)
-                {
-                    values.Add($"Q={tiff.Quality}");
-                    values.Add($"compression={tiff.CompressionFormat.Value}");
-                    values.Add($"predictor={tiff.Predictor.Value}");
-                    values.Add($"tile={Lower(tiff.Tile)}");
-                    values.Add($"tile-width={tiff.TileWidth}");
-                    values.Add($"tile-height={tiff.TileHeight}");
-                    values.Add($"pyramid={Lower(tiff.Pyramid)}");
-                    values.Add($"miniswhite={Lower(tiff.MinisWhite)}");
-                    values.Add($"bitdepth={tiff.BitDepth}");
-                    values.Add($"resunit={tiff.ResolutionUnit.Value}");
-                    values.Add($"xres={tiff.XResolution.ToString(CultureInfo.InvariantCulture)}");
-                    values.Add($"yres={tiff.YResolution.ToString(CultureInfo.InvariantCulture)}");
-                    values.Add($"bigtiff={Lower(tiff.BigTiff)}");
-                    values.Add($"properties={Lower(tiff.Properties)}");
-                    values.Add($"region-shrink={tiff.RegionShrink.Value}");
-                    values.Add($"level={tiff.Level}");
-                    values.Add($"lossless={Lower(tiff.Lossless)}");
-                    values.Add($"depth={tiff.Depth.Value}");
-                    values.Add($"subifd={Lower(tiff.SubIfd)}");
-                    values.Add($"premultiply={Lower(tiff.Premultiply)}");
-                }
+                case TiffOptions tiff when extension.Equals(".tif", StringComparison.OrdinalIgnoreCase) ||
+                                         extension.Equals(".tiff", StringComparison.OrdinalIgnoreCase):
+                    builder.Append(outputPath);
+                    AppendOption(ref builder, "[Q=", tiff.Quality);
+                    AppendOption(ref builder, ",compression=", tiff.CompressionFormat.Value);
+                    AppendOption(ref builder, ",predictor=", tiff.Predictor.Value);
+                    AppendOption(ref builder, ",tile=", Lower(tiff.Tile));
+                    AppendOption(ref builder, ",tile-width=", tiff.TileWidth);
+                    AppendOption(ref builder, ",tile-height=", tiff.TileHeight);
+                    AppendOption(ref builder, ",pyramid=", Lower(tiff.Pyramid));
+                    AppendOption(ref builder, ",miniswhite=", Lower(tiff.MinisWhite));
+                    AppendOption(ref builder, ",bitdepth=", tiff.BitDepth);
+                    AppendOption(ref builder, ",resunit=", tiff.ResolutionUnit.Value);
+                    AppendOption(ref builder, ",xres=", tiff.XResolution);
+                    AppendOption(ref builder, ",yres=", tiff.YResolution);
+                    AppendOption(ref builder, ",bigtiff=", Lower(tiff.BigTiff));
+                    AppendOption(ref builder, ",properties=", Lower(tiff.Properties));
+                    AppendOption(ref builder, ",region-shrink=", tiff.RegionShrink.Value);
+                    AppendOption(ref builder, ",level=", tiff.Level);
+                    AppendOption(ref builder, ",lossless=", Lower(tiff.Lossless));
+                    AppendOption(ref builder, ",depth=", tiff.Depth.Value);
+                    AppendOption(ref builder, ",subifd=", Lower(tiff.SubIfd));
+                    AppendOption(ref builder, ",premultiply=", Lower(tiff.Premultiply));
+                    break;
 
-                break;
-        }
+                default:
+                    return outputPath;
+            }
 
-        if (values.Count > 0)
-        {
             if (options.KeepMetadata is not null)
-                values.Add($"keep={options.KeepMetadata}");
+            {
+                AppendOption(ref builder, ",keep=", options.KeepMetadata);
+            }
             else
-                values.Add($"strip={Lower(options.StripMetadata)}");
-            AddValue(values, "profile", options.Profile);
-            if (options.Background is { Length: > 0 })
-                values.Add(
-                    $"background={string.Join(',', Array.ConvertAll(options.Background, value => value.ToString(CultureInfo.InvariantCulture)))}");
-            if (options.PageHeight > 0)
-                values.Add($"page-height={options.PageHeight}");
-        }
+            {
+                AppendOption(ref builder, ",strip=", Lower(options.StripMetadata));
+            }
 
-        return values.Count == 0 ? outputPath : $"{outputPath}[{string.Join(',', values)}]";
+            if (!string.IsNullOrWhiteSpace(options.Profile))
+            {
+                AppendOption(ref builder, ",profile=", options.Profile);
+            }
+
+            if (options.Background is { Length: > 0 } background)
+            {
+                builder.Append(",background=");
+                AppendBackground(ref builder, background);
+            }
+
+            if (options.PageHeight > 0)
+            {
+                AppendOption(ref builder, ",page-height=", options.PageHeight);
+            }
+
+            builder.Append(']');
+            return builder.ToString();
+        }
+        finally
+        {
+            builder.Dispose();
+        }
     }
 
-    private static string Lower(bool value) => value.ToString().ToLowerInvariantFast();
-
-    private static void AddValue(List<string> values, string name, string? value)
+    private static void AppendOption(ref PooledStringBuilder builder, string prefix, string value)
     {
-        if (!string.IsNullOrWhiteSpace(value))
-            values.Add($"{name}={value}");
+        builder.Append(prefix);
+        builder.Append(value);
+    }
+
+    private static void AppendOption<T>(ref PooledStringBuilder builder, string prefix, T value) where T : ISpanFormattable
+    {
+        builder.Append(prefix);
+        builder.Append(value, provider: typeof(T) == typeof(double) ? CultureInfo.InvariantCulture : null);
+    }
+
+    private static string Lower(bool value) => value ? "true" : "false";
+
+    private static void AppendBackground(ref PooledStringBuilder builder, double[] values)
+    {
+        for (int i = 0; i < values.Length; i++)
+        {
+            if (i > 0)
+                builder.Append(',');
+            builder.Append(values[i], provider: CultureInfo.InvariantCulture);
+        }
     }
 
     private ValueTask<string> CreateTemporaryOutputPath(string outputPath, CancellationToken cancellationToken)
@@ -606,8 +644,7 @@ public sealed class LibvipsUtil : ILibvipsUtil
     private static void ValidateOutput(string outputPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
-        string extension = Path.GetExtension(outputPath);
-        if (string.IsNullOrWhiteSpace(extension))
+        if (Path.GetExtension(outputPath.AsSpan()).IsWhiteSpace())
             throw new ArgumentException("The output path must have an extension so libvips can select an encoder.",
                 nameof(outputPath));
     }
@@ -615,14 +652,14 @@ public sealed class LibvipsUtil : ILibvipsUtil
     private static void ValidateExtension(string outputPath, string extension)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
-        if (!Path.GetExtension(outputPath).Equals(extension, StringComparison.OrdinalIgnoreCase))
+        if (!Path.GetExtension(outputPath.AsSpan()).Equals(extension, StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException($"The output path must use the {extension} extension.", nameof(outputPath));
     }
 
-    private static void ValidateExtensions(string outputPath, params string[] extensions)
+    private static void ValidateExtensions(string outputPath, params ReadOnlySpan<string> extensions)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
-        string actualExtension = Path.GetExtension(outputPath);
+        ReadOnlySpan<char> actualExtension = Path.GetExtension(outputPath.AsSpan());
         foreach (string extension in extensions)
         {
             if (actualExtension.Equals(extension, StringComparison.OrdinalIgnoreCase))
