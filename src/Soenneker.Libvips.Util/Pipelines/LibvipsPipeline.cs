@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Soenneker.Asyncs.Locks;
@@ -12,7 +11,6 @@ using Soenneker.Libvips.Util.Pipelines.Abstract;
 
 namespace Soenneker.Libvips.Util.Pipelines;
 
-/// <inheritdoc cref="ILibvipsPipeline" />
 public sealed class LibvipsPipeline : ILibvipsPipeline
 {
     private readonly List<ILibvipsPipelineStep> _steps = [];
@@ -102,28 +100,12 @@ public sealed class LibvipsPipeline : ILibvipsPipeline
     public ILibvipsPipeline Flatten(params double[] background)
     {
         ArgumentNullException.ThrowIfNull(background);
-        double[] values = [.. background];
-        ValidateBackground(values);
-
-        return Add("flatten",
-            values.Length == 0
-                ? null
-                : command => command.AddOption("background",
-                    string.Join(',', Array.ConvertAll(values, value => value.ToString(CultureInfo.InvariantCulture)))));
+        return Add("flatten", background.Length == 0 ? null : LibvipsUtil.ConfigureBackground(background));
     }
 
     public void Dispose() => _lock.Dispose();
 
     public ValueTask DisposeAsync() => _lock.DisposeAsync();
-
-    private static void ValidateBackground(double[] background)
-    {
-        for (var index = 0; index < background.Length; index++)
-        {
-            if (!double.IsFinite(background[index]))
-                throw new ArgumentOutOfRangeException(nameof(background), "Background values must be finite numbers.");
-        }
-    }
 
     private static void ValidateDimensions(int width, int height)
     {

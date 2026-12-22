@@ -381,25 +381,24 @@ public sealed class LibvipsUtil : ILibvipsUtil
     public ValueTask Flatten(string inputPath, string outputPath, double[]? background = null,
         LibvipsOptions? options = null, CancellationToken cancellationToken = default)
     {
-        string? values = null;
-        if (background is { Length: > 0 })
-        {
-            ValidateBackground(background);
-            var builder = new PooledStringBuilder(stackalloc char[128]);
-            try
-            {
-                AppendBackground(ref builder, background);
-                values = builder.ToString();
-            }
-            finally
-            {
-                builder.Dispose();
-            }
-        }
-
         return ExecuteImageOperation("flatten", inputPath, outputPath, options,
-            values is null ? null : command => command.AddOption("background", values),
-            cancellationToken);
+            background is { Length: > 0 } ? ConfigureBackground(background) : null, cancellationToken);
+    }
+
+    internal static Action<ILibvipsCommand> ConfigureBackground(double[] background)
+    {
+        ValidateBackground(background);
+        var builder = new PooledStringBuilder(stackalloc char[128]);
+        try
+        {
+            AppendBackground(ref builder, background);
+            string values = builder.ToString();
+            return command => command.AddOption("background", values);
+        }
+        finally
+        {
+            builder.Dispose();
+        }
     }
 
     private async ValueTask ExecuteImageOperation(string operation, string inputPath, string outputPath,

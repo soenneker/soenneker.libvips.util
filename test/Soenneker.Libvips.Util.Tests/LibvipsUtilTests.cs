@@ -22,6 +22,27 @@ public sealed class LibvipsUtilTests
     private const string Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
     [Test]
+    public async ValueTask Flatten_snapshots_background_for_repeated_runs(CancellationToken cancellationToken)
+    {
+        using var pipeline = new LibvipsPipeline();
+        double[] background = [0, 12.5, 255];
+        pipeline.Flatten(background).Flatten();
+        background[1] = 42;
+
+        IReadOnlyList<ILibvipsPipelineStep> steps = await pipeline.GetSteps(cancellationToken).NoSync();
+        if (steps[1].Configure is not null)
+            throw new InvalidOperationException("An empty background should leave the default unchanged.");
+
+        for (int i = 0; i < 2; i++)
+        {
+            var command = new LibvipsCommand("flatten");
+            steps[0].Configure!(command);
+            if (command.Options.Count != 1 || command.Options[0].Key != "background" || command.Options[0].Value != "0,12.5,255")
+                throw new InvalidOperationException("The background changed after configuration.");
+        }
+    }
+
+    [Test]
     public async ValueTask Converts_image_to_webp_and_avif(CancellationToken cancellationToken)
     {
         string directory = await new PathUtil().GetUniqueTempDirectory("soenneker libvips test", cancellationToken: cancellationToken);
