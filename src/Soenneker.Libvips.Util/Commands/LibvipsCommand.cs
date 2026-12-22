@@ -12,21 +12,19 @@ public sealed class LibvipsCommand : ILibvipsCommand
 {
     private readonly List<string> _arguments = [];
     private readonly List<KeyValuePair<string, string?>> _options = [];
-    private readonly ReadOnlyCollection<string> _readOnlyArguments;
-    private readonly ReadOnlyCollection<KeyValuePair<string, string?>> _readOnlyOptions;
+    private ReadOnlyCollection<string>? _readOnlyArguments;
+    private ReadOnlyCollection<KeyValuePair<string, string?>>? _readOnlyOptions;
 
     public string Operation { get; }
 
-    public IReadOnlyList<string> Arguments => _readOnlyArguments;
+    public IReadOnlyList<string> Arguments => _readOnlyArguments ??= _arguments.AsReadOnly();
 
-    public IReadOnlyList<KeyValuePair<string, string?>> Options => _readOnlyOptions;
+    public IReadOnlyList<KeyValuePair<string, string?>> Options => _readOnlyOptions ??= _options.AsReadOnly();
 
     public LibvipsCommand(string operation)
     {
         ValidateOperation(operation);
         Operation = operation;
-        _readOnlyArguments = _arguments.AsReadOnly();
-        _readOnlyOptions = _options.AsReadOnly();
     }
 
     public ILibvipsCommand AddArgument(object value)
@@ -56,25 +54,26 @@ public sealed class LibvipsCommand : ILibvipsCommand
 
     internal static string Build(ILibvipsCommand command)
     {
-        if (!IsValidName(command.Operation))
+        var builtIn = command as LibvipsCommand;
+        if (builtIn is null && !IsValidName(command.Operation))
             throw new InvalidOperationException($"'{command.Operation}' is not a valid libvips operation name.");
 
         var builder = new PooledStringBuilder(stackalloc char[512]);
         try
         {
             builder.Append(command.Operation);
-            IReadOnlyList<string> arguments = command.Arguments;
+            IReadOnlyList<string> arguments = builtIn?._arguments ?? command.Arguments;
             for (int i = 0; i < arguments.Count; i++)
             {
                 builder.Append(' ');
                 AppendQuoted(ref builder, arguments[i]);
             }
 
-            IReadOnlyList<KeyValuePair<string, string?>> options = command.Options;
+            IReadOnlyList<KeyValuePair<string, string?>> options = builtIn?._options ?? command.Options;
             for (int i = 0; i < options.Count; i++)
             {
                 KeyValuePair<string, string?> option = options[i];
-                if (!IsValidName(option.Key))
+                if (builtIn is null && !IsValidName(option.Key))
                     throw new InvalidOperationException($"'{option.Key}' is not a valid libvips option name.");
 
                 builder.Append(" --");
@@ -128,6 +127,13 @@ public sealed class LibvipsCommand : ILibvipsCommand
             return;
         }
         builder.Append('"');
+        if (!value.Contains('"') && !value.EndsWith('\\'))
+        {
+            builder.Append(value);
+            builder.Append('"');
+            return;
+        }
+
         var backslashCount = 0;
 
         foreach (char character in value)
