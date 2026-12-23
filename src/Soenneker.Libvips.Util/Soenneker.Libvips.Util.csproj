@@ -50,7 +50,7 @@
         <PackageReference Include="Soenneker.Libvips.Windows" Version="11.0.106" PrivateAssets="analyzers;build" />
         <PackageReference Include="Soenneker.Utils.File" Version="11.0.2415" />
         <PackageReference Include="Soenneker.Utils.PooledStringBuilders" Version="11.0.59" />
-        <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1679" />
+        <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1680" />
         <PackageReference Include="Soenneker.Utils.Paths.Resources" Version="11.0.383" />
     </ItemGroup>
     <ItemGroup>
