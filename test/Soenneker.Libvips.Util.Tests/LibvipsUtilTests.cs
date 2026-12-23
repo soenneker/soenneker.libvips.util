@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Soenneker.Utils.Directory.Abstract;
 using Soenneker.Utils.File.Abstract;
 using System;
 using System.Collections.Generic;
@@ -19,6 +21,8 @@ namespace Soenneker.Libvips.Util.Tests;
 
 public sealed class LibvipsUtilTests
 {
+    private static readonly IDirectoryUtil _directories = new Soenneker.Utils.Directory.DirectoryUtil(new PathUtil(), NullLogger<Soenneker.Utils.Directory.DirectoryUtil>.Instance);
+
     private const string Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
     [Test]
@@ -67,7 +71,7 @@ public sealed class LibvipsUtilTests
         }
         finally
         {
-            Directory.Delete(directory, true);
+            await _directories.Delete(directory);
         }
     }
 
@@ -95,7 +99,7 @@ public sealed class LibvipsUtilTests
         }
         finally
         {
-            Directory.Delete(directory, true);
+            await _directories.Delete(directory);
         }
     }
 
@@ -119,7 +123,7 @@ public sealed class LibvipsUtilTests
         }
         finally
         {
-            Directory.Delete(directory, true);
+            await _directories.Delete(directory);
         }
     }
 
@@ -150,7 +154,7 @@ public sealed class LibvipsUtilTests
         }
         finally
         {
-            Directory.Delete(directory, true);
+            await _directories.Delete(directory);
         }
     }
 
@@ -187,7 +191,7 @@ public sealed class LibvipsUtilTests
         }
         finally
         {
-            Directory.Delete(directory, true);
+            await _directories.Delete(directory);
         }
     }
 
@@ -211,7 +215,7 @@ public sealed class LibvipsUtilTests
         }
         finally
         {
-            Directory.Delete(directory, true);
+            await _directories.Delete(directory);
         }
     }
 
