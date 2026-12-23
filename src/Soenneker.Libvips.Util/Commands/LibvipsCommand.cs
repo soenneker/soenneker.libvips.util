@@ -66,7 +66,7 @@ public sealed class LibvipsCommand : ILibvipsCommand
             for (int i = 0; i < arguments.Count; i++)
             {
                 builder.Append(' ');
-                AppendQuoted(ref builder, arguments[i]);
+                builder.AppendQuotedArgument(arguments[i]);
             }
 
             IReadOnlyList<KeyValuePair<string, string?>> options = builtIn?._options ?? command.Options;
@@ -81,7 +81,7 @@ public sealed class LibvipsCommand : ILibvipsCommand
                 if (option.Value is not null)
                 {
                     builder.Append(' ');
-                    AppendQuoted(ref builder, option.Value);
+                    builder.AppendQuotedArgument(option.Value);
                 }
             }
 
@@ -102,7 +102,7 @@ public sealed class LibvipsCommand : ILibvipsCommand
             {
                 if (index > 0)
                     builder.Append(' ');
-                AppendQuoted(ref builder, arguments[index]);
+                builder.AppendQuotedArgument(arguments[index]);
             }
 
             return builder.ToString();
@@ -114,52 +114,6 @@ public sealed class LibvipsCommand : ILibvipsCommand
     }
 
     public override string ToString() => Build(this);
-
-    private static void AppendQuoted(ref PooledStringBuilder builder, string value)
-    {
-        bool requiresQuotes = value.Length == 0;
-        for (var index = 0; index < value.Length && !requiresQuotes; index++)
-            requiresQuotes = char.IsWhiteSpace(value[index]) || value[index] == '"';
-
-        if (!requiresQuotes)
-        {
-            builder.Append(value);
-            return;
-        }
-        builder.Append('"');
-        if (!value.Contains('"') && !value.EndsWith('\\'))
-        {
-            builder.Append(value);
-            builder.Append('"');
-            return;
-        }
-
-        var backslashCount = 0;
-
-        foreach (char character in value)
-        {
-            if (character == '\\')
-            {
-                backslashCount++;
-                continue;
-            }
-
-            if (character == '"')
-            {
-                builder.Append('\\', (backslashCount * 2) + 1);
-                builder.Append('"');
-                backslashCount = 0;
-                continue;
-            }
-
-            builder.Append('\\', backslashCount);
-            builder.Append(character);
-            backslashCount = 0;
-        }
-
-        builder.Append('\\', backslashCount * 2);
-        builder.Append('"');
-    }
 
     internal static void ValidateOperation(string operation)
     {
