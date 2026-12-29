@@ -48,10 +48,10 @@
     <ItemGroup>
         <PackageReference Include="Soenneker.Libvips.Linux" Version="11.0.147" PrivateAssets="analyzers;build" />
         <PackageReference Include="Soenneker.Libvips.Windows" Version="11.0.106" PrivateAssets="analyzers;build" />
-        <PackageReference Include="Soenneker.Utils.File" Version="11.0.2417" />
+        <PackageReference Include="Soenneker.Utils.File" Version="11.0.2418" />
         <PackageReference Include="Soenneker.Utils.PooledStringBuilders" Version="11.0.59" />
         <PackageReference Include="Soenneker.Utils.Process" Version="11.0.1683" />
-        <PackageReference Include="Soenneker.Utils.Paths.Resources" Version="11.0.391" />
+        <PackageReference Include="Soenneker.Utils.Paths.Resources" Version="11.0.392" />
     </ItemGroup>
     <ItemGroup>
     </ItemGroup>
